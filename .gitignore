@@ -1,2 +1,4 @@
 public/
-resources/
+__pycache__/
+*.pyc
+.DS_Store

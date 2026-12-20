@@ -1,8 +1,8 @@
-+++
-title = 'Hayatın Kaynağı'
-date = 2024-11-17
-draft = false
-+++
+---
+title: Hayatın Kaynağı
+date: 2024-11-17
+tags: kitap
+---
 ## Kolektivizm ve Bireycilik
 ### Ellsworth Toohey
 — "Seni görmek istemediğimi sanma sakın, Ellsworth. Yalnızca... Anneme kimseyi içeriye alma demiştim ama o, gazeteciler içindi. Rahat bırakmıyorlar beni."
