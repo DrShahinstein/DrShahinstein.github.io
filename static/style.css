@@ -347,9 +347,14 @@ main {
     color: var(--text-muted);
   }
 
-  .margin-toc li.toc-h3 a {
+  .margin-toc li.toc-depth-1 a {
     padding-left: 1.45rem;
     font-size: 0.76rem;
+  }
+
+  .margin-toc li.toc-depth-2 a {
+    padding-left: 2rem;
+    font-size: 0.74rem;
   }
 
   .margin-toc a:hover {
@@ -387,8 +392,12 @@ main {
   scroll-margin-top: 2rem;
 }
 
+.prose h1 {
+  font-size: 1.65rem;
+}
+
 .prose h2 {
-  font-size: 1.48rem;
+  font-size: 1.42rem;
 }
 
 .prose h3 {
@@ -416,6 +425,7 @@ main {
   transition: opacity 0.15s ease, color 0.15s ease;
 }
 
+.prose h1:hover .heading-anchor,
 .prose h2:hover .heading-anchor,
 .prose h3:hover .heading-anchor,
 .heading-anchor:focus-visible {

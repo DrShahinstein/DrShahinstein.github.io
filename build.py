@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import html
 import http.server
 import os
@@ -127,8 +128,19 @@ def parse_frontmatter(raw: str) -> tuple[dict[str, str], str]:
     return meta, body
 
 
+INLINE_MATH_RE = re.compile(r"(?<!\\)\$(?!\s)([^$\n]+?)(?<!\s)\$")
+
+
+def has_inline_math(text: str) -> bool:
+    return bool(INLINE_MATH_RE.search(text))
+
+
+def strip_math_delims(text: str) -> str:
+    return INLINE_MATH_RE.sub(r"\1", text)
+
+
 def enhance_headings_and_code(html_out: str) -> tuple[str, list[Heading]]:
-    """Inject stable Turkish slugs & anchors into h2/h3 and wrap <pre> blocks for copy button."""
+    """Inject stable Turkish slugs & anchors into h1/h2/h3 and wrap <pre> blocks for copy button."""
     headings: list[Heading] = []
     used_slugs: dict[str, int] = {}
 
@@ -148,7 +160,7 @@ def enhance_headings_and_code(html_out: str) -> tuple[str, list[Heading]]:
             f"{inner}</h{level}>"
         )
 
-    html_out = re.sub(r"<h([23])>(.*?)</h\1>", replace_heading, html_out, flags=re.S)
+    html_out = re.sub(r"<h([123])>(.*?)</h\1>", replace_heading, html_out, flags=re.S)
     html_out = re.sub(
         r"(<pre><code[^>]*>.*?</code></pre>)",
         r'<div class="code-block">\1<button class="copy-btn" type="button" aria-label="Kodu kopyala">kopyala</button></div>',
@@ -303,6 +315,13 @@ def load_posts(include_drafts: bool = False) -> list[Post]:
     return posts
 
 
+def style_version() -> str:
+    css = STATIC_DIR / "style.css"
+    if not css.exists():
+        return "0"
+    return hashlib.md5(css.read_bytes()).hexdigest()[:8]
+
+
 def render_page(
     *,
     title: str,
@@ -314,7 +333,8 @@ def render_page(
     has_code: bool = False,
     extra_script: str = "",
 ) -> str:
-    full_title = SITE["title"] if title == SITE["title"] else f"{title} — {SITE['title']}"
+    clean_title = strip_math_delims(title)
+    full_title = SITE["title"] if clean_title == SITE["title"] else f"{clean_title} — {SITE['title']}"
 
     katex_head = ""
     if has_math:
@@ -368,7 +388,7 @@ def render_page(
       }}
     }})();
   </script>
-  <link rel="stylesheet" href="{root_prefix}static/style.css">{katex_head}{code_head}
+  <link rel="stylesheet" href="{root_prefix}static/style.css?v={style_version()}">{katex_head}{code_head}
 </head>
 <body>
 {progress_bar}  <header class="masthead">
@@ -539,8 +559,9 @@ def render_ledger(posts: list[Post], link_prefix: str) -> str:
 def render_margin_toc(headings: list[Heading]) -> str:
     if len(headings) < 2:
         return ""
+    min_level = min(h.level for h in headings)
     items = "\n".join(
-        f'          <li class="toc-h{h.level}"><a href="#{h.slug}">{h.inner_html}</a></li>'
+        f'          <li class="toc-depth-{min(2, h.level - min_level)}"><a href="#{h.slug}">{h.inner_html}</a></li>'
         for h in headings
     )
     return (
@@ -559,7 +580,7 @@ def build_rss(posts: list[Post]) -> str:
         pub_dt = dt.datetime(p.date.year, p.date.month, p.date.day, tzinfo=dt.timezone.utc)
         items.append(
             f"""    <item>
-      <title>{html.escape(p.title)}</title>
+      <title>{html.escape(strip_math_delims(p.title))}</title>
       <link>{link}</link>
       <guid>{link}</guid>
       <pubDate>{format_datetime(pub_dt)}</pubDate>
@@ -589,6 +610,8 @@ def build(include_drafts: bool = False) -> list[Post]:
 
     posts = load_posts(include_drafts=include_drafts)
 
+    index_has_math = any(has_inline_math(p.title) for p in posts)
+
     # 1. Homepage (immediate editorial index)
     (OUT_DIR / "index.html").write_text(
         render_page(
@@ -596,6 +619,7 @@ def build(include_drafts: bool = False) -> list[Post]:
             description=SITE["meta_description"],
             content=render_ledger(posts, "posts/"),
             root_prefix="",
+            has_math=index_has_math,
             extra_script=INDEX_SCRIPT,
         ),
         encoding="utf-8",
@@ -610,6 +634,7 @@ def build(include_drafts: bool = False) -> list[Post]:
             description=SITE["meta_description"],
             content=render_ledger(posts, ""),
             root_prefix="../",
+            has_math=index_has_math,
             extra_script=INDEX_SCRIPT,
         ),
         encoding="utf-8",
@@ -641,7 +666,7 @@ def build(include_drafts: bool = False) -> list[Post]:
                 content=article_html,
                 root_prefix="../../",
                 is_post=True,
-                has_math=post.has_math,
+                has_math=post.has_math or has_inline_math(post.title),
                 has_code=post.has_code,
                 extra_script=POST_SCRIPT,
             ),
